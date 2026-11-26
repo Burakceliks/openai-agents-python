@@ -1056,3 +1056,68 @@ def test_assistant_messages_in_history():
     assert messages[1]["content"] == "Hello?"
     assert messages[2]["role"] == "user"
     assert messages[2]["content"] == "What was my Name?"
+
+
+def test_reasoning_item_with_none_provider_data():
+    """Reasoning items with provider_data=None should not raise AttributeError."""
+    reasoning_item = cast(
+        TResponseInputItem,
+        {
+            "type": "reasoning",
+            "id": "rs_1",
+            "summary": [],
+            "provider_data": None,
+        },
+    )
+    messages = Converter.items_to_messages(
+        [reasoning_item, {"role": "assistant", "content": "Done"}],
+        model="gpt-4o",
+    )
+    assert messages == [{"role": "assistant", "content": "Done"}]
+
+
+def test_reasoning_item_with_none_content():
+    """Reasoning items with content=None and reasoning field should not raise TypeError."""
+    reasoning_item = cast(
+        TResponseInputItem,
+        {
+            "type": "reasoning",
+            "id": "rs_1",
+            "summary": [],
+            "content": None,
+            "encrypted_content": None,
+            "status": None,
+            "provider_data": {
+                "model": "test-model",
+                "_chat_completions_reasoning_field": "reasoning",
+            },
+        },
+    )
+    messages = Converter.items_to_messages(
+        [reasoning_item, {"role": "assistant", "content": "Done"}],
+        model="test-model",
+    )
+    assert messages == [{"role": "assistant", "content": "Done"}]
+
+
+def test_reasoning_item_with_none_model_in_provider_data():
+    """provider_data={'model': None} should not falsely match model=None."""
+    reasoning_item = cast(
+        TResponseInputItem,
+        {
+            "type": "reasoning",
+            "id": "rs_1",
+            "summary": [],
+            "content": [{"type": "reasoning_text", "text": "secret thought"}],
+            "provider_data": {
+                "model": None,
+                "_chat_completions_reasoning_field": "reasoning",
+            },
+        },
+    )
+    messages = Converter.items_to_messages(
+        [reasoning_item, {"role": "assistant", "content": "Done"}],
+        model=None,
+    )
+    assert messages == [{"role": "assistant", "content": "Done"}]
+    assert "reasoning" not in messages[0]
